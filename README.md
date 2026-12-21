@@ -23,8 +23,14 @@ HP bekas — AdGuard Home (port 53, dashboard port 3000)
 DNS upstream (mis. 1.1.1.1 / 8.8.8.8)
 ```
 
-Semua perangkat yang tersambung ke WiFi rumah otomatis ikut
-tersaring, tanpa memasang aplikasi di tiap perangkat.
+Perangkat yang tersambung ke WiFi rumah akan memakai DNS ini
+tanpa memasang aplikasi di tiap perangkat. Catatan jujurnya:
+penyaringannya tidak mutlak. Sebagian perangkat tidak selalu
+memakai DNS pertama, jadi sebagian query bisa langsung ke DNS
+kedua (router) dan melewati AdGuard Home. Perangkat yang memakai
+DNS terenkripsi sendiri (DNS-over-HTTPS di browser/aplikasi)
+juga bisa melewatinya. Itu harga dari DNS cadangan: internet
+tetap jalan saat HP mati, tapi tidak semua query tersaring.
 
 ## Syarat
 
@@ -55,7 +61,13 @@ tersaring, tanpa memasang aplikasi di tiap perangkat.
 - Tetap rekomendasikan DNS cadangan: router membagikan IP HP ini
   sebagai DNS utama dan IP router sendiri sebagai DNS kedua.
   Jadi kalau HP mati atau reboot, internet rumah tetap jalan,
-  hanya tanpa penyaringan iklan.
+  hanya tanpa penyaringan iklan. Syaratnya DNS router sendiri
+  harus punya upstream yang berfungsi, kalau tidak cadangan itu
+  tidak menolong. Sisi lainnya: karena ada DNS kedua, sebagian
+  perangkat bisa memakainya langsung dan melewati penyaringan.
+  Kalau mau penyaringan ketat tanpa celah itu, DNS-nya hanya
+  IP HP saja, tapi sekali WiFi HP putus, satu rumah kehilangan
+  DNS. Untuk setup via WiFi seperti ini, cadangan lebih aman.
 
 > Jangan pernah membuka port 53 dan 3000 ke internet publik
 > (port forwarding). DNS terbuka akan disalahgunakan orang lain.
@@ -162,28 +174,44 @@ nslookup example.com 192.168.1.26
 ## Langkah 3 — Autostart sesudah reboot
 
 Magisk menjalankan skrip di `/data/adb/service.d/` setiap boot.
-Salin [scripts/start-adguardhome.sh](scripts/start-adguardhome.sh)
-ke sana:
+Skripnya ada di repo ini di `scripts/start-adguardhome.sh`.
+Pindahkan dulu ke HP, lalu pasang sebagai root. Dari komputer
+di folder repo ini:
 
 ```sh
-cp start-adguardhome.sh /data/adb/service.d/
+adb push scripts/start-adguardhome.sh /data/local/tmp/
+adb shell
+su
+cp /data/local/tmp/start-adguardhome.sh /data/adb/service.d/
 chmod +x /data/adb/service.d/start-adguardhome.sh
 ```
 
-Skrip itu menunggu boot selesai dan WiFi naik, lalu menjalankan
-AdGuard Home di latar belakang. Untuk mencabut autostart,
-hapus file tersebut. Jalankan sekali sekarang tanpa reboot,
-supaya AdGuard langsung hidup:
+Kalau kamu bekerja langsung di HP lewat Termux, unduh file itu
+dari repo ini ke `/data/local/tmp/`, lalu jalankan tiga perintah
+terakhir di atas dari shell root.
+
+Skrip itu menunggu boot selesai, lalu menunggu `wlan0` benar-benar
+dapat alamat IPv4 (maksimal 120 detik), baru menjalankan AdGuard
+Home di latar belakang. Ini penting karena HP terhubung via WiFi
+dan AdGuard di-bind ke IP LAN-nya: kalau proses start sebelum IP
+WiFi naik, bind-nya gagal. Untuk mencabut autostart, hapus file
+tersebut. Jalankan sekali sekarang tanpa reboot, supaya AdGuard
+langsung hidup:
 
 ```sh
 /data/adb/service.d/start-adguardhome.sh
 ```
 
-**Cek:** prosesnya ada dan dashboard kembali bisa dibuka:
+**Cek:** `pidof` saja tidak cukup, itu hanya membuktikan prosesnya
+ada, bukan DNS dan dashboard-nya berfungsi. Buktikan tiga-tiganya:
 
 ```sh
 pidof AdGuardHome
 ```
+
+Lalu dari perangkat lain (`IP_CLIENT`): dashboard
+`http://192.168.1.26:3000` bisa dibuka, dan
+`nslookup example.com 192.168.1.26` terjawab.
 
 ## Langkah 4 — Arahkan router ke HP ini
 
@@ -210,10 +238,11 @@ router belum membagikan pengaturan baru.
 
 ## Langkah 5 — Tes
 
-1. Putus-sambungkan WiFi di HP/laptop lain agar dapat DNS baru.
-2. Buka dashboard `http://192.168.1.26:3000`, lihat query mulai masuk
-   di Query Log.
-3. Tes dari terminal:
+1. Dari perangkat lain (`IP_CLIENT`, contoh `192.168.1.50`),
+   putus-sambungkan WiFi-nya agar dapat DNS baru.
+2. Dari perangkat yang sama, buka dashboard
+   `http://192.168.1.26:3000`, lihat query mulai masuk di Query Log.
+3. Tes dari terminal perangkat yang sama:
 
 ```sh
 nslookup example.com 192.168.1.26
@@ -267,5 +296,5 @@ Domain biasa harus terjawab, domain iklan harus diblokir
 
 ## Lisensi
 
-Tutorial ini bebas dipakai dan diubah. AdGuard Home adalah
-proyek AdGuard Team dengan lisensinya sendiri.
+Tutorial dan skrip di repo ini berlisensi MIT, lihat [LICENSE](LICENSE).
+AdGuard Home adalah proyek AdGuard Team dengan lisensinya sendiri.
