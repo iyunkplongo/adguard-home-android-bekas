@@ -17,6 +17,7 @@ Router (DHCP membagikan alamat DNS)
         │
         ▼
 HP bekas — AdGuard Home (port 53, dashboard port 3000)
+        ▲ terhubung via WiFi, bukan kabel
         │  query yang lolos saringan
         ▼
 DNS upstream (mis. 1.1.1.1 / 8.8.8.8)
@@ -39,6 +40,17 @@ tersaring, tanpa memasang aplikasi di tiap perangkat.
 - Alamat IP HP tetap: buat reservasi DHCP di router,
   atau set IP statis di HP. Ini wajib, karena alamat inilah
   yang dibagikan router sebagai DNS.
+- **Hal yang fatal: rolex ini terhubung lewat WiFi, bukan kabel.**
+  Jadi DNS satu rumah bergantung pada sambungan WiFi HP ini.
+  Kalau WiFi putus, SSID diganti nama atau kata sandinya,
+  access point reboot, atau sinyalnya lemah, AdGuard ikut hilang
+  dari jaringan dan semua perangkat kehilangan DNS utamanya.
+  Karena itu: taruh HP dekat access point dengan sinyal kuat,
+  pakai SSID yang tidak akan diganti-ganti, matikan penghemat
+  baterai untuk WiFi (WiFi sleep policy: selalu menyala),
+  dan pastikan HP menyambung ulang sendiri sesudah access point
+  atau HP reboot. DNS cadangan di poin berikutnya bukan pilihan,
+  tapi pengaman wajib untuk keadaan ini.
 - Akses shell root ke HP, lewat ADB, SSH, atau terminal di HP.
 - Tetap rekomendasikan DNS cadangan: router membagikan IP HP ini
   sebagai DNS utama dan IP router sendiri sebagai DNS kedua.
@@ -220,6 +232,7 @@ Domain biasa harus terjawab, domain iklan harus diblokir
 | AdGuard gagal naik, port 53 bentrok | dnsmasq tethering Android memakai port 53. Bind DNS khusus ke IP LAN HP, jangan `0.0.0.0`. |
 | Internet mati saat HP reboot | DNS cadangan belum diisi. Isi Secondary DNS dengan IP router. |
 | Dashboard tidak bisa dibuka sesudah reboot | IP HP berubah. Buat reservasi DHCP di router. |
+| DNS hilang padahal HP menyala | Sambungan WiFi HP putus atau pindah SSID. Ini titik fatal setup ini karena HP terhubung via WiFi, bukan kabel. Cek sinyal, SSID, dan WiFi sleep policy, lalu pastikan menyambung ulang sendiri. |
 | AdGuard mati sendiri | Android membunuh proses latar belakang. Pastikan autostart Magisk terpasang dan HP tidak masuk mode hemat baterai agresif. |
 | Storage cepat penuh | Query log membengkak. Atur masa simpan query log dan statistik secukupnya di pengaturan AdGuard. |
 | DNS AdGuard ikut menyala sebagai DHCP | Jangan mengubah semua `enabled: false` di `AdGuardHome.yaml` sekaligus, itu ikut menyalakan DHCP server AdGuard dan bisa bentrok dengan router. |
@@ -244,6 +257,10 @@ Domain biasa harus terjawab, domain iklan harus diblokir
   semua `enabled: false` di `AdGuardHome.yaml`.
 - Kata sandi admin dibuat oleh pengguna. Jangan menulisnya
   ke file, commit, atau log.
+- HP ini terhubung lewat WiFi, bukan kabel, dan itu titik
+  fatalnya. Verifikasi sinyalnya kuat, SSID-nya tetap,
+  WiFi sleep policy selalu menyala, dan HP menyambung ulang
+  sendiri sesudah access point reboot. DNS cadangan wajib ada.
 - Selesai hanya kalau tiga ini terbukti: dashboard bisa login,
   `nslookup` domain biasa terjawab dan domain iklan terblokir,
   dan sesudah HP reboot AdGuard naik sendiri.
