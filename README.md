@@ -190,11 +190,20 @@ Kalau kamu bekerja langsung di HP lewat Termux, unduh file itu
 dari repo ini ke `/data/local/tmp/`, lalu jalankan tiga perintah
 terakhir di atas dari shell root.
 
-Skrip itu menunggu boot selesai, lalu menunggu `wlan0` benar-benar
-dapat alamat IPv4 (maksimal 120 detik), baru menjalankan AdGuard
-Home di latar belakang. Ini penting karena HP terhubung via WiFi
-dan AdGuard di-bind ke IP LAN-nya: kalau proses start sebelum IP
-WiFi naik, bind-nya gagal. Untuk mencabut autostart, hapus file
+Skrip itu menunggu boot selesai, lalu menunggu antarmuka WiFi
+benar-benar dapat alamat IPv4, baru menjalankan AdGuard Home di
+latar belakang. Ini penting karena HP terhubung via WiFi dan
+AdGuard di-bind ke IP LAN-nya: kalau proses start sebelum IP WiFi
+naik, bind-nya gagal. Nama antarmukanya dicari sendiri dari yang
+berawalan `wlan` (`wlan0`, `wlan1`, dan seterusnya); kalau HP kamu
+memakai nama lain, isi variabel `WIFI_IFACE` di skripnya.
+
+Batas tunggunya 120 detik, dan ini bukan syarat mutlak: kalau
+sesudah 120 detik WiFi belum juga dapat IP, skrip tetap menjalankan
+AdGuard dan menulis peringatan ke log, supaya kegagalannya kelihatan
+dan bisa diperiksa, bukan diam saja. Dalam keadaan itu bind ke IP
+LAN bisa gagal dan DNS tidak jalan, jadi periksa
+`/data/adb/adguardhome/adguardhome.log` dan sambungan WiFi-nya. Untuk mencabut autostart, hapus file
 tersebut. Jalankan sekali sekarang tanpa reboot, supaya AdGuard
 langsung hidup:
 

@@ -11,7 +11,10 @@
 AGH_DIR=/data/adb/adguardhome
 AGH_BIN=$AGH_DIR/AdGuardHome
 AGH_LOG=$AGH_DIR/adguardhome.log
-WIFI_IFACE=wlan0
+# Nama antarmuka WiFi dicari sendiri (wlan0, wlan1, dan seterusnya).
+# Kalau HP kamu memakai nama lain, isi WIFI_IFACE di sini.
+WIFI_IFACE=$(ls /sys/class/net 2>/dev/null | grep -E '^wlan' | head -n 1)
+[ -z "$WIFI_IFACE" ] && WIFI_IFACE=wlan0
 MAX_WAIT=120
 
 log() {
