@@ -195,8 +195,10 @@ benar-benar dapat alamat IPv4, baru menjalankan AdGuard Home di
 latar belakang. Ini penting karena HP terhubung via WiFi dan
 AdGuard di-bind ke IP LAN-nya: kalau proses start sebelum IP WiFi
 naik, bind-nya gagal. Nama antarmukanya dicari sendiri dari yang
-berawalan `wlan` (`wlan0`, `wlan1`, dan seterusnya); kalau HP kamu
-memakai nama lain, isi variabel `WIFI_IFACE` di skripnya.
+berawalan `wlan` (`wlan0`, `wlan1`, dan seterusnya), dan pencarian
+itu diulang tiap 5 detik selama menunggu, jadi antarmuka yang baru
+muncul belakangan sesudah boot tetap terbaca. Kalau HP kamu memakai
+nama lain, isi variabel `WIFI_IFACE_OVERRIDE` di skripnya.
 
 Batas tunggunya 120 detik, dan ini bukan syarat mutlak: kalau
 sesudah 120 detik WiFi belum juga dapat IP, skrip tetap menjalankan
