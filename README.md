@@ -1,2 +1,254 @@
-# adguard-home-android-bekas
-Tutorial AdGuard Home di HP Android bekas, wajib root Magisk, kita pakai Redmi 4A rolex sudah bypass baterai dan auto boot
+# AdGuard Home di HP Android Bekas
+
+Tutorial menjadikan HP Android bekas sebagai server DNS penyaring
+iklan untuk satu rumah, memakai [AdGuard Home](https://github.com/AdguardTeam/AdGuardHome).
+Syaratnya tidak harus rolex, HP Android lain juga bisa.
+Kali ini aku pakai rolex (papan Redmi 4A tanpa LCD, Android 11,
+root Magisk), tapi langkahnya berlaku untuk HP Android root lain
+pada umumnya.
+
+Hasil akhirnya:
+
+```text
+HP / laptop / TV di rumah
+        │  query DNS
+        ▼
+Router (DHCP membagikan alamat DNS)
+        │
+        ▼
+HP bekas — AdGuard Home (port 53, dashboard port 3000)
+        │  query yang lolos saringan
+        ▼
+DNS upstream (mis. 1.1.1.1 / 8.8.8.8)
+```
+
+Semua perangkat yang tersambung ke WiFi rumah otomatis ikut
+tersaring, tanpa memasang aplikasi di tiap perangkat.
+
+## Syarat
+
+- HP Android bekas, **sudah root Magisk**, arsitektur arm64
+  (cek dengan `uname -m`, hasilnya `aarch64`).
+- HP menyala terus nonstop. Karena itu rolex-ku sudah kumodif
+  bypass baterai dan USB, jadi hidup langsung dari adaptor
+  tanpa baterai dan otomatis menyala (auto on) begitu listrik
+  masuk, tidak perlu menekan tombol power.
+  Kalau kalian tanpa modif juga boleh, HP tetap dicas seperti
+  biasa, tapi ada risiko baterai kembung karena dicas 24 jam.
+  Periksa berkala dan jauhkan dari bahan mudah terbakar.
+- Alamat IP HP tetap: buat reservasi DHCP di router,
+  atau set IP statis di HP. Ini wajib, karena alamat inilah
+  yang dibagikan router sebagai DNS.
+- Akses shell root ke HP, lewat ADB, SSH, atau terminal di HP.
+- Tetap rekomendasikan DNS cadangan: router membagikan IP HP ini
+  sebagai DNS utama dan IP router sendiri sebagai DNS kedua.
+  Jadi kalau HP mati atau reboot, internet rumah tetap jalan,
+  hanya tanpa penyaringan iklan.
+
+> Jangan pernah membuka port 53 dan 3000 ke internet publik
+> (port forwarding). DNS terbuka akan disalahgunakan orang lain.
+
+## Nilai yang harus kamu tentukan dulu
+
+Supaya tidak bingung di tengah jalan, catat tiga nilai ini.
+Di seluruh tutorial, nilai contohnya seperti di tabel.
+Ganti dengan nilai jaringanmu sendiri.
+
+| Nama | Contoh | Artinya |
+|---|---|---|
+| `IP_HP` | `192.168.1.26` | IP tetap HP bekas, hasil reservasi DHCP |
+| `IP_ROUTER` | `192.168.1.1` | IP router, dipakai sebagai DNS cadangan |
+| `IP_CLIENT` | `192.168.1.50` | IP HP/laptop lain untuk mengetes |
+
+Tiap langkah di bawah diakhiri **Cek:**. Jangan lanjut ke langkah
+berikutnya kalau ceknya belum sesuai, selesaikan dulu di situ.
+
+## Langkah 1 — Pasang binary AdGuard Home
+
+File yang dibutuhkan namanya `AdGuardHome_linux_arm64.tar.gz`
+dari [rilis resmi AdGuardTeam/AdGuardHome](https://github.com/AdguardTeam/AdGuardHome/releases).
+Ada dua cara memasukkannya ke HP, pilih salah satu.
+
+Cara A, unduh langsung di HP lewat Termux:
+
+```sh
+cd /data/local/tmp
+curl -L -o AdGuardHome_linux_arm64.tar.gz https://github.com/AdguardTeam/AdGuardHome/releases/latest/download/AdGuardHome_linux_arm64.tar.gz
+tar -xzf AdGuardHome_linux_arm64.tar.gz
+```
+
+Cara B, unduh di komputer lalu kirim lewat ADB:
+
+```sh
+adb push AdGuardHome_linux_arm64.tar.gz /data/local/tmp/
+adb shell
+cd /data/local/tmp
+tar -xzf AdGuardHome_linux_arm64.tar.gz
+```
+
+Sesudah diekstrak akan ada folder `AdGuardHome` berisi binary
+dengan nama yang sama. Masuk shell root (`su`), lalu pasang:
+
+```sh
+mkdir -p /data/adb/adguardhome
+cp /data/local/tmp/AdGuardHome/AdGuardHome /data/adb/adguardhome/
+chmod +x /data/adb/adguardhome/AdGuardHome
+```
+
+Folder `/data/adb/` dipilih karena bisa ditulis root dan
+tidak dihapus Android saat aplikasi dibersihkan.
+
+**Cek:** perintah ini harus menampilkan versi AdGuard Home,
+bukan error `not found` atau `exec format error`
+(error terakhir artinya arsitektur binary salah):
+
+```sh
+/data/adb/adguardhome/AdGuardHome --version
+```
+
+## Langkah 2 — Jalankan pertama kali
+
+```sh
+cd /data/adb/adguardhome
+SSL_CERT_DIR=/system/etc/security/cacerts ./AdGuardHome -w /data/adb/adguardhome
+```
+
+Biarkan terminal itu terbuka, lalu buka dashboard awal dari
+browser perangkat lain: `http://192.168.1.26:3000`
+(ganti dengan `IP_HP` kamu). Di wizard-nya:
+
+1. Antarmuka admin: pilih IP HP, port tetap `3000`.
+2. Server DNS: pilih IP HP juga, port tetap `53`.
+   Jangan pilih `0.0.0.0` atau semua antarmuka, alasannya di bawah.
+3. Buat akun admin dengan kata sandi yang kuat.
+4. Selesaikan wizard, lalu login ke dashboard.
+
+Penting soal alamat bind DNS: di Android, port 53 sering sudah
+dipakai dnsmasq bawaan untuk tethering. Kalau AdGuard Home gagal
+naik karena port 53 bentrok, bind DNS harus **khusus ke IP LAN HP**
+(bukan `0.0.0.0`). Di file `/data/adb/adguardhome/AdGuardHome.yaml`
+bentuknya seperti ini, sesuaikan IP-nya:
+
+```yaml
+dns:
+  bind_hosts:
+    - 192.168.1.26
+  port: 53
+```
+
+Sesudah wizard selesai, hentikan proses di terminal dengan
+Ctrl+C. Nanti yang menjalankannya permanen adalah autostart
+di langkah berikutnya.
+
+**Cek:** dashboard bisa dibuka dan login berhasil,
+dan dari perangkat lain perintah ini terjawab:
+
+```sh
+nslookup example.com 192.168.1.26
+```
+
+## Langkah 3 — Autostart sesudah reboot
+
+Magisk menjalankan skrip di `/data/adb/service.d/` setiap boot.
+Salin [scripts/start-adguardhome.sh](scripts/start-adguardhome.sh)
+ke sana:
+
+```sh
+cp start-adguardhome.sh /data/adb/service.d/
+chmod +x /data/adb/service.d/start-adguardhome.sh
+```
+
+Skrip itu menunggu boot selesai dan WiFi naik, lalu menjalankan
+AdGuard Home di latar belakang. Untuk mencabut autostart,
+hapus file tersebut. Jalankan sekali sekarang tanpa reboot,
+supaya AdGuard langsung hidup:
+
+```sh
+/data/adb/service.d/start-adguardhome.sh
+```
+
+**Cek:** prosesnya ada dan dashboard kembali bisa dibuka:
+
+```sh
+pidof AdGuardHome
+```
+
+## Langkah 4 — Arahkan router ke HP ini
+
+Di router, atur DHCP agar membagikan dua alamat DNS:
+pertama IP HP AdGuard, kedua IP router sendiri sebagai cadangan.
+Cadangan ini penting: kalau HP mati, internet rumah tetap jalan,
+hanya tanpa penyaringan.
+
+Contoh di OpenWrt (ganti `192.168.1.26` dengan IP HP kamu):
+
+```sh
+uci set dhcp.lan.dhcp_option='6,192.168.1.26,192.168.1.1'
+uci commit dhcp
+/etc/init.d/dnsmasq restart
+```
+
+Di router bawaan ISP, cari menu DHCP Server lalu isi
+Primary DNS dengan IP HP dan Secondary DNS dengan IP router.
+
+**Cek:** putus-sambungkan WiFi di perangkat lain, lalu lihat
+pengaturan jaringannya. DNS pertama harus IP HP,
+DNS kedua harus IP router. Kalau masih DNS lama,
+router belum membagikan pengaturan baru.
+
+## Langkah 5 — Tes
+
+1. Putus-sambungkan WiFi di HP/laptop lain agar dapat DNS baru.
+2. Buka dashboard `http://192.168.1.26:3000`, lihat query mulai masuk
+   di Query Log.
+3. Tes dari terminal:
+
+```sh
+nslookup example.com 192.168.1.26
+nslookup doubleclick.net 192.168.1.26
+```
+
+Domain biasa harus terjawab, domain iklan harus diblokir
+(alamat `0.0.0.0` atau halaman blokir).
+4. Reboot HP bekasnya, tunggu beberapa menit, pastikan dashboard
+   dan DNS hidup lagi sendiri. Ini tes autostart yang sebenarnya.
+
+## Masalah yang sering terjadi
+
+| Gejala | Penyebab dan obatnya |
+|---|---|
+| AdGuard gagal naik, port 53 bentrok | dnsmasq tethering Android memakai port 53. Bind DNS khusus ke IP LAN HP, jangan `0.0.0.0`. |
+| Internet mati saat HP reboot | DNS cadangan belum diisi. Isi Secondary DNS dengan IP router. |
+| Dashboard tidak bisa dibuka sesudah reboot | IP HP berubah. Buat reservasi DHCP di router. |
+| AdGuard mati sendiri | Android membunuh proses latar belakang. Pastikan autostart Magisk terpasang dan HP tidak masuk mode hemat baterai agresif. |
+| Storage cepat penuh | Query log membengkak. Atur masa simpan query log dan statistik secukupnya di pengaturan AdGuard. |
+| DNS AdGuard ikut menyala sebagai DHCP | Jangan mengubah semua `enabled: false` di `AdGuardHome.yaml` sekaligus, itu ikut menyalakan DHCP server AdGuard dan bisa bentrok dengan router. |
+
+## Keamanan
+
+- Dashboard port 3000 hanya untuk jaringan rumah, pakai kata sandi kuat.
+- Akses dari luar rumah pakai VPN seperti Tailscale, bukan port forwarding.
+- Perbarui binary AdGuard Home berkala dari rilis resmi.
+- Cadangkan `AdGuardHome.yaml` sebelum mengubah pengaturan besar.
+
+## Untuk agent AI yang mengikuti tutorial ini
+
+- Tentukan dulu `IP_HP` dan `IP_ROUTER` dari jaringan pengguna.
+  Jangan memakai IP contoh `192.168.1.26` dan `192.168.1.1`
+  kalau jaringan pengguna berbeda.
+- Kerjakan langkah 1 sampai 5 berurutan, dan verifikasi tiap
+  bagian **Cek:** sebelum lanjut. Kalau cek gagal, berhenti
+  dan laporkan error persisnya, jangan melompat ke langkah router.
+- Jangan membuka port 53 atau 3000 ke internet, jangan
+  mengaktifkan DHCP server AdGuard Home, dan jangan mengubah
+  semua `enabled: false` di `AdGuardHome.yaml`.
+- Kata sandi admin dibuat oleh pengguna. Jangan menulisnya
+  ke file, commit, atau log.
+- Selesai hanya kalau tiga ini terbukti: dashboard bisa login,
+  `nslookup` domain biasa terjawab dan domain iklan terblokir,
+  dan sesudah HP reboot AdGuard naik sendiri.
+
+## Lisensi
+
+Tutorial ini bebas dipakai dan diubah. AdGuard Home adalah
+proyek AdGuard Team dengan lisensinya sendiri.
